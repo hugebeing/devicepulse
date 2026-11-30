@@ -29,11 +29,11 @@
 <div class="content">
     <h3>数据总览（当前登录：${sessionScope.loginUser}）</h3>
     <div class="cards">
-        <div class="card bg-primary"><h5>设备总数</h5><h2>-- 台</h2></div>
-        <div class="card bg-success"><h5>在线设备</h5><h2>-- 台</h2></div>
-        <div class="card bg-danger"><h5>当前告警</h5><h2>-- 条</h2></div>
+        <div class="card bg-primary"><h5>设备总数</h5><h2>${total} 台</h2></div>
+        <div class="card bg-success"><h5>在线设备</h5><h2>${online} 台</h2></div>
+        <div class="card bg-danger"><h5>离线设备</h5><h2>${offline} 台</h2></div>
     </div>
-    <p style="margin-top:24px;color:#666;">说明：总览统计数据将在后续实验接入真实设备表计算；本次 MVP 已完成设备列表查询与新增。</p>
+    <p style="margin-top:24px;color:#666;">说明：以上统计基于 device 表实时计算，离线设备即为当前需关注的告警项。</p>
 </div>
 </body>
 </html>

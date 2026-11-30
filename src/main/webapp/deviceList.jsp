@@ -16,6 +16,7 @@
         .offline { color: #dc354c; }
         .add { display: inline-block; margin-bottom: 14px; padding: 8px 14px;
                background: #0d6efd; color: #fff; text-decoration: none; border-radius: 4px; }
+        .edit { color: #0d6efd; text-decoration: none; }
     </style>
 </head>
 <body>
@@ -39,9 +40,12 @@
             <th>位置</th>
             <th>状态</th>
             <th>登记时间</th>
+            <th>最近修改人</th>
+            <th>最近修改时间</th>
+            <th>操作</th>
         </tr>
         <c:if test="${empty deviceList}">
-            <tr><td colspan="7">暂无设备记录</td></tr>
+            <tr><td colspan="10">暂无设备记录</td></tr>
         </c:if>
         <c:forEach var="d" items="${deviceList}">
             <tr>
@@ -57,6 +61,9 @@
                     </c:choose>
                 </td>
                 <td>${d.createTime}</td>
+                <td>${d.updateBy == null ? '—' : d.updateBy}</td>
+                <td>${d.updateTime == null ? '—' : d.updateTime}</td>
+                <td><a class="edit" href="${pageContext.request.contextPath}/device/edit?id=${d.id}">编辑</a></td>
             </tr>
         </c:forEach>
     </table>

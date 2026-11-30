@@ -8,10 +8,12 @@ import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
 import java.io.IOException;
 
 /**
- * 控制器：接收新增设备表单，调用 Service 入库，成功后重定向回列表
+ * 控制器：接收新增设备表单，调用 Service 完成校验与入库，成功后重定向回列表。
+ * 校验不通过（编号重复/必填为空）时回显表单并提示原因。
  */
 @WebServlet("/device/add")
 public class AddDeviceServlet extends HttpServlet {
@@ -34,14 +36,22 @@ public class AddDeviceServlet extends HttpServlet {
         device.setLocation(location);
         device.setStatus(status == null || status.trim().length() == 0 ? "离线" : status);
 
+        // 操作人取自登录会话，用于新增留痕
+        HttpSession session = request.getSession(false);
+        String operator = session == null ? "匿名" : (String) session.getAttribute("loginUser");
+
         try {
-            boolean ok = deviceService.addDevice(device);
+            boolean ok = deviceService.addDevice(device, operator);
             if (ok) {
                 response.sendRedirect(request.getContextPath() + "/device/list");
             } else {
-                request.setAttribute("msg", "设备编号或名称不能为空，新增失败");
+                request.setAttribute("msg", "新增失败，请检查输入后重试");
                 request.getRequestDispatcher("/addDevice.jsp").forward(request, response);
             }
+        } catch (IllegalArgumentException biz) {
+            // 业务校验失败：回显表单并展示中文原因
+            request.setAttribute("msg", biz.getMessage());
+            request.getRequestDispatcher("/addDevice.jsp").forward(request, response);
         } catch (Exception e) {
             e.printStackTrace();
             response.getWriter().write("<h3>新增设备失败：" + e.getMessage() + "</h3>");

@@ -13,6 +13,8 @@ public class Device {
     private String location;   // 安装位置
     private String status;     // 在线 / 离线
     private Date createTime;   // 登记时间
+    private String updateBy;   // 最后修改人（状态变更留痕）
+    private Date updateTime;   // 最后修改时间
 
     public Integer getId() {
         return id;
@@ -68,5 +70,21 @@ public class Device {
 
     public void setCreateTime(Date createTime) {
         this.createTime = createTime;
+    }
+
+    public String getUpdateBy() {
+        return updateBy;
+    }
+
+    public void setUpdateBy(String updateBy) {
+        this.updateBy = updateBy;
+    }
+
+    public Date getUpdateTime() {
+        return updateTime;
+    }
+
+    public void setUpdateTime(Date updateTime) {
+        this.updateTime = updateTime;
     }
 }
