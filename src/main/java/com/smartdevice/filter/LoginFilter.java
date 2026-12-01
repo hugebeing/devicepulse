@@ -19,9 +19,9 @@ import java.util.List;
  */
 public class LoginFilter implements Filter {
 
-    /** 放行路径（相对于上下文路径） */
+    /** 放行路径（相对于上下文路径）：登录/注销/登录页，以及部署后健康检查接口 */
     private static final List<String> ALLOW_PATHS = Arrays.asList(
-            "/login", "/logout", "/login.jsp"
+            "/login", "/logout", "/login.jsp", "/health"
     );
 
     @Override

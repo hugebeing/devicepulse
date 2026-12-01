@@ -8,9 +8,9 @@
 | 软件 | 版本要求 | 本机实际版本 / 路径 |
 | --- | --- | --- |
 | JDK | 1.8（必须 8，不要用 JDK 11+ 配 Tomcat 9 之外的容器） | JDK 1.8.0_512，`JAVA_HOME=C:\Javajdk8` |
-| Maven | 3.6+（本机 3.8.8） | `D:\MAVEN\apache-maven-3.8.8`，`mvn` 已加入 PATH |
+| Maven | 3.6+（本机 3.8.8） | `D:\MAVEN\apache-maven-3.8.8`；若 `mvn` 未加入 PATH，使用 `bin\mvn.cmd` 全路径调用 |
 | Tomcat | 9.0.x（必须 9，不支持 Tomcat 10 的 jakarta 命名空间） | 9.0.124，`C:\TOMCAT9\apache-tomcat-9.0.124` |
-| MySQL | 8.0.x | 本机 `localhost:3306`，账号 `root` / 密码 `700897`（教学本机口令，生产环境应外置到配置文件/环境变量） |
+| MySQL | 8.0.x | 本机 `localhost:3306`，账号 `root` / 密码 `700897`；连接配置可通过环境变量 `DB_URL` / `DB_USER` / `DB_PASSWORD` 覆盖（见第三节） |
 | 浏览器 | Chrome / Edge 任意近期版本 | 用于验证访问 |
 
 > 技术基线约束：本项目使用 `javax.servlet.*`，**只能部署到 Tomcat 9**；不要放到 Tomcat 10/11，否则类名冲突无法启动。
@@ -29,13 +29,16 @@ cd smart-device-monitor
 SmartDeviceMonitor/
 ├── pom.xml                  # Maven 构建配置，打包为 war
 ├── sql/init.sql             # 数据库初始化脚本（建库、建表、唯一约束、演示数据）
+├── config/db.properties.example  # 数据库连接配置模板（环境变量样例）
+├── scripts/verify-deploy.ps1     # 部署后健康验证脚本（Windows PowerShell）
+├── deploy/deploy.sh              # 云服务器（Linux）部署脚本参考
 ├── src/main/java/com/smartdevice/
 │   ├── entity/              # Device 实体
 │   ├── dao/                 # DeviceDAO（JDBC，PreparedStatement）
 │   ├── service/             # DeviceService（业务规则：编号唯一、变更留痕）
-│   ├── servlet/             # 登录/列表/新增/编辑/总览/注销
+│   ├── servlet/             # 登录/列表/新增/编辑/总览/注销/健康检查
 │   ├── filter/              # 编码过滤器、登录过滤器
-│   └── util/                # DBUtil 连接工具
+│   └── util/                # DBUtil 连接工具（环境变量优先，默认值回退）
 └── src/main/webapp/         # JSP 视图与 WEB-INF/web.xml
 ```
 
@@ -63,7 +66,9 @@ SELECT id, code, name, status, update_by, update_time FROM device;
 
 `device` 表关键字段：`code`（编号，唯一键 `uk_device_code`）、`name`、`type`、`location`、`status`（在线/离线）、`create_time`、`update_by`（最后修改人）、`update_time`（最后修改时间）。
 
-> 若数据库地址 / 账号 / 口令与本机不同，修改 `src/main/java/com/smartdevice/util/DBUtil.java` 中的 `URL`、`USER`、`PASSWORD` 后重新打包。
+> 数据库连接配置已外置（实验七加固）：优先读取环境变量 `DB_URL`、`DB_USER`、`DB_PASSWORD`，未设置时回退到本机教学默认值。
+> 更换数据库时，优先在启动 Tomcat 前设置上述环境变量，无需改源码；配置样例见 `config/db.properties.example`。
+> 仅当需要修改默认回退值时，才调整 `src/main/java/com/smartdevice/util/DBUtil.java` 后重新打包。
 
 ## 四、构建 WAR 包
 
@@ -151,8 +156,18 @@ http://172.26.39.106:8080/SmartDeviceMonitor/login.jsp
 ### 3. 命令行健康检查
 
 ```bash
+# 登录页可达性检查，期望返回 200
 curl -I http://localhost:8080/SmartDeviceMonitor/login.jsp
-# 期望返回 200
+
+# 健康检查接口（未登录可访问）：数据库连通返回 200 与 UP 文本，失败返回 503 与 DOWN
+curl http://localhost:8080/SmartDeviceMonitor/health
+# 期望：UP - database connected, device count = n
+```
+
+也可直接运行部署后验证脚本（Windows PowerShell），依次检查登录页与健康接口：
+
+```powershell
+pwsh -File scripts\verify-deploy.ps1
 ```
 
 ## 七、业务规则说明（非纯 CRUD）
@@ -166,11 +181,13 @@ curl -I http://localhost:8080/SmartDeviceMonitor/login.jsp
 | 现象 | 原因与处理 |
 | --- | --- |
 | 启动报 `ClassNotFoundException: javax.servlet...` 或类找不到 | 误用 Tomcat 10/11；本项目是 javax 命名空间，必须用 Tomcat 9。 |
-| 登录页能打开，列表/操作报数据库连接失败 | 检查 MySQL 是否启动、`DBUtil` 中 URL/账号/口令、`serverTimezone` 与 `allowPublicKeyRetrieval` 参数。 |
+| 登录页能打开，列表/操作报数据库连接失败 | 检查 MySQL 是否启动；核对环境变量 `DB_URL`/`DB_USER`/`DB_PASSWORD`（未设置则用默认值）；检查连接串 `serverTimezone`、`allowPublicKeyRetrieval` 与 `characterEncoding` 参数。可先访问 `/health` 接口，返回 DOWN 时消息即数据库异常原因。 |
 | 页面中文乱码 | 确认 `EncodingFilter` 已映射 `/*`，JSP 与响应均为 UTF-8；数据库连接串含 `characterEncoding=utf8`。 |
 | 提交新增报编号重复 | 业务规则拦截属正常现象；换一个未占用的编号即可。 |
-| WAR 放进去后页面 404 | 等待 Tomcat 自动解压完成；确认 `webapps\SmartDeviceMonitor` 目录已生成，上下文路径与 WAR 文件名一致。 |
-| 8080 端口被占用 | 修改 `conf/server.xml` 的 Connector 端口，或先关闭占用 8080 的其他 Tomcat/进程。 |
+| WAR 放入后长时间 404 / 目录未生成 | WAR 尚未解压完成，等待 10–20 秒；查看 `logs\catalina.<日期>.log` 是否有部署异常；确认 `webapps\SmartDeviceMonitor` 解压目录已生成。 |
+| 上下文路径错误（404 或访问不到） | 上下文路径与 WAR 文件名一致，为 `/SmartDeviceMonitor`；确认浏览器地址栏路径拼写正确，未把 WAR 改名导致上下文变化。 |
+| 8080 端口被占用 | 先用 `netstat -ano | findstr 8080` 定位占用进程；修改 `conf/server.xml` 的 Connector 端口，或先关闭占用 8080 的其他 Tomcat/进程。 |
+| 误用 Tomcat 10/11 启动报类找不到 | 本项目为 javax 命名空间，必须用 Tomcat 9；Tomcat 10/11 使用 jakarta 命名空间，类名不兼容，换用 Tomcat 9 即可。 |
 | 手机/其他电脑打不开 | 放行防火墙 8080 入站规则，确认双方同网段，使用局域网 IP 而非 localhost。 |
 
 ## 九、技术与版本清单
@@ -180,3 +197,14 @@ curl -I http://localhost:8080/SmartDeviceMonitor/login.jsp
 - 数据库：MySQL 8.0，驱动 `mysql-connector-java 8.0.33`
 - 构建：Maven 3.8.8，`maven-war-plugin 3.3.1`
 - 上下文路径：`/SmartDeviceMonitor`
+
+## 十、部署工件清单
+
+| 工件 | 仓库路径 | 说明 |
+| --- | --- | --- |
+| 部署文档 | `DEPLOY.md` | 环境前提、获取源码、初始化、构建、部署、验证与故障分支 |
+| 数据库初始化脚本 | `sql/init.sql` | 建库 `javaee_lab4`、建表 `device`、唯一约束与演示数据 |
+| 配置文件模板 | `config/db.properties.example` | 数据库连接环境变量样例（DB_URL/DB_USER/DB_PASSWORD） |
+| 部署后验证脚本 | `scripts/verify-deploy.ps1` | Windows PowerShell 检查登录页与 `/health` 健康接口 |
+| 云服务器部署脚本 | `deploy/deploy.sh` | Linux 下初始化库、清理旧应用、拷贝 WAR、启动 Tomcat 9 的参考脚本 |
+| WAR 构建产物 | `target/SmartDeviceMonitor.war` | 由 `mvn clean package -DskipTests` 生成，不入版本库 |

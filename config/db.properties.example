@@ -1,0 +1,12 @@
+# ============================================================
+# 数据库连接配置模板（实验七加固）
+# 复制本文件为本地实际配置，通过环境变量注入以下三项，勿把真实口令提交仓库。
+#   DB_URL      数据库 JDBC 连接串
+#   DB_USER     数据库账号
+#   DB_PASSWORD 数据库口令
+# 未设置环境变量时，DBUtil 会回退到本机教学默认值，保证演示环境可直接运行。
+# ============================================================
+
+DB_URL=jdbc:mysql://localhost:3306/javaee_lab4?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+DB_USER=root
+DB_PASSWORD=your_password_here
